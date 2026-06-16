@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "833134181026",
+    "project_id": "gyanscutsaloon",
+    "storage_bucket": "gyanscutsaloon.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:833134181026:android:d346909f56c1aac81cb5fb",
+        "android_client_info": {
+          "package_name": "com.example.untitled1"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAzpM_798K-iuy_YhwxPN44gWev6O5BbJQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
