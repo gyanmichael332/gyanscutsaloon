@@ -1,5 +1,9 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:untitled1/Homepage/booking.dart';
+import 'package:untitled1/admin/AdminHome.dart';
+import 'package:untitled1/admin/add%20barbers.dart';
 import 'main scaffold.dart';
 
 class HomePage extends StatefulWidget {
@@ -10,26 +14,48 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  // ── Mock data ──────────────────────────────────────────────────────────────
-  final List<Map<String, dynamic>> _services = [
-    {'icon': Icons.content_cut,        'name': 'Classic Cut',    'price': '₵35',  'duration': '30 min'},
-    {'icon': Icons.face_retouching_natural, 'name': 'Beard Trim', 'price': '₵20', 'duration': '20 min'},
-    {'icon': Icons.spa_outlined,        'name': 'Hot Towel Shave','price': '₵45', 'duration': '45 min'},
-    {'icon': Icons.auto_fix_high,       'name': 'Hair & Beard',  'price': '₵55',  'duration': '60 min'},
-  ];
+  // ── Icon map: matches the string keys saved by Admin page ─────────────────
+  static const Map<String, IconData> _iconMap = {
+    'content_cut':             Icons.content_cut,
+    'face_retouching_natural': Icons.face_retouching_natural,
+    'spa':                     Icons.spa_outlined,
+    'auto_fix_high':           Icons.auto_fix_high,
+    'wash':                    Icons.wash_outlined,
+    'bathroom':                Icons.bathroom_outlined,
+  };
 
-  final List<Map<String, String>> _barbers = [
-    {'name': 'Kwame A.',  'role': 'Senior Barber',  'rating': '4.9', 'cuts': '1.2k'},
-    {'name': 'Kofi M.',   'role': 'Style Specialist','rating': '4.8', 'cuts': '980'},
-    {'name': 'Ama S.',    'role': 'Beard Expert',    'rating': '4.7', 'cuts': '750'},
-  ];
+  IconData _resolveIcon(String? key) =>
+      _iconMap[key ?? ''] ?? Icons.content_cut;
 
+  // ── Still-hardcoded data (unchanged) ──────────────────────────────────────
   final List<Map<String, String>> _upcoming = [
     {'service': 'Classic Cut',     'barber': 'Kwame A.', 'date': 'Mon, 16 Jun', 'time': '10:00 AM', 'status': 'Confirmed'},
     {'service': 'Hot Towel Shave', 'barber': 'Kofi M.',  'date': 'Sat, 21 Jun', 'time': '02:30 PM', 'status': 'Pending'},
   ];
 
-  int _activeServiceIndex = 0;
+  int    _activeServiceIndex = 0;
+  String _firstName          = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadUserName();
+  }
+
+  Future<void> _loadUserName() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user != null) {
+      final doc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .get();
+      if (doc.exists && doc.data() != null) {
+        setState(() {
+          _firstName = doc.data()!['fullName'] ?? '';
+        });
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -38,24 +64,14 @@ class _HomePageState extends State<HomePage> {
       body: SafeArea(
         child: CustomScrollView(
           slivers: [
-            // ── App bar ────────────────────────────────────────────────────
             SliverToBoxAdapter(child: _buildHeader()),
-
-            // ── Hero banner ────────────────────────────────────────────────
             SliverToBoxAdapter(child: _buildHero()),
-
-            // ── Services ───────────────────────────────────────────────────
             SliverToBoxAdapter(child: _buildSectionTitle('Our Services', onSeeAll: () {})),
             SliverToBoxAdapter(child: _buildServices()),
-
-            // ── Top barbers ────────────────────────────────────────────────
             SliverToBoxAdapter(child: _buildSectionTitle('Top Barbers', onSeeAll: () {})),
             SliverToBoxAdapter(child: _buildBarbers()),
-
-            // ── Upcoming bookings ──────────────────────────────────────────
             SliverToBoxAdapter(child: _buildSectionTitle('Upcoming Bookings', onSeeAll: () {})),
             SliverToBoxAdapter(child: _buildUpcoming()),
-
             const SliverToBoxAdapter(child: SizedBox(height: 24)),
           ],
         ),
@@ -63,7 +79,7 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  // ── Header ─────────────────────────────────────────────────────────────────
+  // ── Header (unchanged) ─────────────────────────────────────────────────────
   Widget _buildHeader() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
@@ -72,17 +88,19 @@ class _HomePageState extends State<HomePage> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Good morning 👋', style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+              Text('Good morning 👋',
+                  style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
               const SizedBox(height: 2),
-              const Text('Kweku Asante',
-                  style: TextStyle(color: AppColors.textPrimary, fontSize: 20, fontWeight: FontWeight.w800)),
+              Text('$_firstName',
+                  style: const TextStyle(
+                      color: AppColors.textPrimary,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800)),
             ],
           ),
           const Spacer(),
-          // Notification bell
           Container(
-            width: 42,
-            height: 42,
+            width: 42, height: 42,
             decoration: BoxDecoration(
               color: AppColors.surface,
               borderRadius: BorderRadius.circular(12),
@@ -91,19 +109,29 @@ class _HomePageState extends State<HomePage> {
             child: Stack(
               alignment: Alignment.center,
               children: [
-                const Icon(Icons.notifications_outlined, color: AppColors.textPrimary, size: 22),
+                GestureDetector(
+                  onTap: (){
+                    Navigator.push(context, MaterialPageRoute(builder: (context){
+                      return Adminhome();
+                    }));
+                  },
+                  child: Container(
+                    child: Icon(Icons.security,
+                        color: AppColors.textPrimary, size: 22),
+                  ),
+                ),
                 Positioned(
                   top: 8, right: 8,
                   child: Container(
                     width: 8, height: 8,
-                    decoration: const BoxDecoration(color: AppColors.red, shape: BoxShape.circle),
+                    decoration: const BoxDecoration(
+                        color: AppColors.red, shape: BoxShape.circle),
                   ),
                 ),
               ],
             ),
           ),
           const SizedBox(width: 10),
-          // Avatar
           Container(
             width: 42, height: 42,
             decoration: BoxDecoration(
@@ -112,14 +140,17 @@ class _HomePageState extends State<HomePage> {
             ),
             alignment: Alignment.center,
             child: const Text('KA',
-                style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14)),
+                style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 14)),
           ),
         ],
       ),
     );
   }
 
-  // ── Hero ───────────────────────────────────────────────────────────────────
+  // ── Hero (unchanged) ───────────────────────────────────────────────────────
   Widget _buildHero() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
@@ -142,20 +173,26 @@ class _HomePageState extends State<HomePage> {
         ),
         child: Stack(
           children: [
-            // Decorative circles
-            Positioned(right: -20, top: -20,
-                child: Container(width: 120, height: 120,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Colors.white.withOpacity(0.06),
-                    ))),
-            Positioned(right: 40, bottom: -30,
-                child: Container(width: 80, height: 80,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Colors.white.withOpacity(0.06),
-                    ))),
-            // Content
+            Positioned(
+              right: -20, top: -20,
+              child: Container(
+                width: 120, height: 120,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.white.withOpacity(0.06),
+                ),
+              ),
+            ),
+            Positioned(
+              right: 40, bottom: -30,
+              child: Container(
+                width: 80, height: 80,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.white.withOpacity(0.06),
+                ),
+              ),
+            ),
             Padding(
               padding: const EdgeInsets.all(24),
               child: Column(
@@ -168,12 +205,18 @@ class _HomePageState extends State<HomePage> {
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: const Text('✂️  Limited Offer',
-                        style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600)),
+                        style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600)),
                   ),
                   const SizedBox(height: 10),
                   const Text('20% OFF\nFirst Booking',
-                      style: TextStyle(color: Colors.white, fontSize: 24,
-                          fontWeight: FontWeight.w900, height: 1.2)),
+                      style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 24,
+                          fontWeight: FontWeight.w900,
+                          height: 1.2)),
                   const Spacer(),
                   SizedBox(
                     height: 19,
@@ -181,16 +224,19 @@ class _HomePageState extends State<HomePage> {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.white,
                         foregroundColor: AppColors.red,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                       ),
                       onPressed: () {
-                        Navigator.push(context, MaterialPageRoute(builder: (context){
-                          return BookingPage();
-                        }));
+                        Navigator.push(context,
+                            MaterialPageRoute(builder: (context) {
+                              return BookingPage();
+                            }));
                       },
                       child: const Text('Book Now',
-                          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                          style: TextStyle(
+                              fontWeight: FontWeight.w800, fontSize: 13)),
                     ),
                   ),
                 ],
@@ -202,7 +248,7 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  // ── Section title ──────────────────────────────────────────────────────────
+  // ── Section title (unchanged) ──────────────────────────────────────────────
   Widget _buildSectionTitle(String title, {required VoidCallback onSeeAll}) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 28, 20, 14),
@@ -210,152 +256,275 @@ class _HomePageState extends State<HomePage> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(title,
-              style: const TextStyle(color: AppColors.textPrimary,
-                  fontSize: 17, fontWeight: FontWeight.w800)),
+              style: const TextStyle(
+                  color: AppColors.textPrimary,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800)),
           GestureDetector(
             onTap: onSeeAll,
             child: const Text('See all',
-                style: TextStyle(color: AppColors.red, fontSize: 13, fontWeight: FontWeight.w600)),
+                style: TextStyle(
+                    color: AppColors.red,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600)),
           ),
         ],
       ),
     );
   }
 
-  // ── Services row ───────────────────────────────────────────────────────────
+  // ── Services — Firestore (unchanged) ───────────────────────────────────────
   Widget _buildServices() {
-    return SizedBox(
-      height: 130,
-      child: ListView.builder(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        itemCount: _services.length,
-        itemBuilder: (context, i) {
-          final s      = _services[i];
-          final active = i == _activeServiceIndex;
-          return GestureDetector(
-            onTap: () => setState(() => _activeServiceIndex = i),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              width: 120,
-              margin: const EdgeInsets.only(right: 12),
-              decoration: BoxDecoration(
-                color: active ? AppColors.red : AppColors.surface,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: active ? AppColors.red : AppColors.border,
-                ),
-                boxShadow: active ? [
-                  BoxShadow(color: AppColors.red.withOpacity(0.3), blurRadius: 16, offset: const Offset(0, 4)),
-                ] : [],
-              ),
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(s['icon'] as IconData,
-                      color: active ? Colors.white : AppColors.textSecondary, size: 24),
-                  const Spacer(),
-                  Text(s['name'] as String,
-                      style: TextStyle(
-                        color: active ? Colors.white : AppColors.textPrimary,
-                        fontWeight: FontWeight.w700, fontSize: 13,
-                      )),
-                  const SizedBox(height: 2),
-                  Text(s['price'] as String,
-                      style: TextStyle(
-                        color: active ? Colors.white70 : AppColors.gold,
-                        fontSize: 12, fontWeight: FontWeight.w600,
-                      )),
-                  Text(s['duration'] as String,
-                      style: TextStyle(
-                        color: active ? Colors.white54 : AppColors.textSecondary,
-                        fontSize: 11,
-                      )),
-                ],
+    return StreamBuilder<QuerySnapshot>(
+      stream: FirebaseFirestore.instance
+          .collection('Services')
+          .orderBy('createdAt')
+          .snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const SizedBox(
+            height: 130,
+            child: Center(
+              child: CircularProgressIndicator(
+                color: AppColors.red,
+                strokeWidth: 2.5,
               ),
             ),
           );
-        },
-      ),
+        }
+
+        if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+          return const SizedBox(
+            height: 130,
+            child: Center(
+              child: Text('No services available',
+                  style: TextStyle(
+                      color: AppColors.textSecondary, fontSize: 13)),
+            ),
+          );
+        }
+
+        final docs = snapshot.data!.docs;
+
+        if (_activeServiceIndex >= docs.length) {
+          _activeServiceIndex = 0;
+        }
+
+        return SizedBox(
+          height: 130,
+          child: ListView.builder(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            itemCount: docs.length,
+            itemBuilder: (context, i) {
+              final data   = docs[i].data() as Map<String, dynamic>;
+              final active = i == _activeServiceIndex;
+
+              final iconData = _resolveIcon(data['icon'] as String?);
+              final name     = data['name']     as String? ?? '';
+              final price    = data['price']    as String? ?? '';
+              final duration = data['duration'] as String? ?? '';
+
+              return GestureDetector(
+                onTap: () => setState(() => _activeServiceIndex = i),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  width: 120,
+                  margin: const EdgeInsets.only(right: 12),
+                  decoration: BoxDecoration(
+                    color: active ? AppColors.red : AppColors.surface,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: active ? AppColors.red : AppColors.border,
+                    ),
+                    boxShadow: active
+                        ? [
+                      BoxShadow(
+                        color: AppColors.red.withOpacity(0.3),
+                        blurRadius: 16,
+                        offset: const Offset(0, 4),
+                      ),
+                    ]
+                        : [],
+                  ),
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(iconData,
+                          color: active
+                              ? Colors.white
+                              : AppColors.textSecondary,
+                          size: 24),
+                      const Spacer(),
+                      Text(name,
+                          style: TextStyle(
+                            color: active
+                                ? Colors.white
+                                : AppColors.textPrimary,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13,
+                          )),
+                      const SizedBox(height: 2),
+                      Text('₵$price',
+                          style: TextStyle(
+                            color: active
+                                ? Colors.white70
+                                : AppColors.gold,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          )),
+                      Text(duration,
+                          style: TextStyle(
+                            color: active
+                                ? Colors.white54
+                                : AppColors.textSecondary,
+                            fontSize: 11,
+                          )),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        );
+      },
     );
   }
 
-  // ── Barbers row ────────────────────────────────────────────────────────────
+  // ── Barbers — now pulled from Firestore ────────────────────────────────────
   Widget _buildBarbers() {
-    return SizedBox(
-      height: 130,
-      child: ListView.builder(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        itemCount: _barbers.length,
-        itemBuilder: (context, i) {
-          final b = _barbers[i];
-          final initials = b['name']!.split(' ').map((w) => w[0]).take(2).join();
-          return Container(
-            width: 140,
-            margin: const EdgeInsets.only(right: 12),
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AppColors.border),
+    return StreamBuilder<QuerySnapshot>(
+      stream: FirebaseFirestore.instance
+          .collection('Barbers')
+          .orderBy('createdAt')
+          .snapshots(),
+      builder: (context, snapshot) {
+        // ── Loading ──────────────────────────────────────────────────────
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const SizedBox(
+            height: 130,
+            child: Center(
+              child: CircularProgressIndicator(
+                color: AppColors.red,
+                strokeWidth: 2.5,
+              ),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+          );
+        }
+
+        // ── Empty ────────────────────────────────────────────────────────
+        if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+          return const SizedBox(
+            height: 130,
+            child: Center(
+              child: Text('No barbers available',
+                  style: TextStyle(
+                      color: AppColors.textSecondary, fontSize: 13)),
+            ),
+          );
+        }
+
+        final docs = snapshot.data!.docs;
+
+        // ── Exact same card design as before ─────────────────────────────
+        return SizedBox(
+          height: 130,
+          child: ListView.builder(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            itemCount: docs.length,
+            itemBuilder: (context, i) {
+              final b        = docs[i].data() as Map<String, dynamic>;
+              final name     = b['fullname'] as String? ?? '';
+              final role     = b['worktype'] as String? ?? '';
+              final rating   = b['ratings']  as String? ?? '';
+              final cuts     = b['totalcut'] as String? ?? '';
+              final initials = name.trim().isNotEmpty
+                  ? name.trim().split(' ').map((w) => w[0]).take(2).join()
+                  : '?';
+
+              return Container(
+                width: 140,
+                margin: const EdgeInsets.only(right: 12),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      width: 38, height: 38,
-                      decoration: BoxDecoration(
-                        color: AppColors.surfaceAlt,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: AppColors.red.withOpacity(0.4)),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(initials,
-                          style: const TextStyle(color: AppColors.red,
-                              fontWeight: FontWeight.w800, fontSize: 13)),
+                    Row(
+                      children: [
+                        Container(
+                          width: 38, height: 38,
+                          decoration: BoxDecoration(
+                            color: AppColors.surfaceAlt,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                                color: AppColors.red.withOpacity(0.4)),
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(initials,
+                              style: const TextStyle(
+                                  color: AppColors.red,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 13)),
+                        ),
+                        const Spacer(),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: AppColors.gold.withOpacity(0.12),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.star_rounded,
+                                  color: AppColors.gold, size: 11),
+                              const SizedBox(width: 2),
+                              Text(rating,
+                                  style: const TextStyle(
+                                      color: AppColors.gold,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700)),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                     const Spacer(),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: AppColors.gold.withOpacity(0.12),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.star_rounded, color: AppColors.gold, size: 11),
-                          const SizedBox(width: 2),
-                          Text(b['rating']!,
-                              style: const TextStyle(color: AppColors.gold,
-                                  fontSize: 11, fontWeight: FontWeight.w700)),
-                        ],
-                      ),
-                    ),
+                    Text(name,
+                        style: const TextStyle(
+                            color: AppColors.textPrimary,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis),
+                    const SizedBox(height: 2),
+                    Text(role,
+                        style: const TextStyle(
+                            color: AppColors.textSecondary, fontSize: 11),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis),
+                    const SizedBox(height: 2),
+                    Text('$cuts cuts',
+                        style: const TextStyle(
+                            color: AppColors.textSecondary, fontSize: 11)),
                   ],
                 ),
-                const Spacer(),
-                Text(b['name']!,
-                    style: const TextStyle(color: AppColors.textPrimary,
-                        fontWeight: FontWeight.w700, fontSize: 13)),
-                const SizedBox(height: 2),
-                Text(b['role']!,
-                    style: const TextStyle(color: AppColors.textSecondary, fontSize: 11)),
-                const SizedBox(height: 2),
-                Text('${b['cuts']} cuts',
-                    style: const TextStyle(color: AppColors.textSecondary, fontSize: 11)),
-              ],
-            ),
-          );
-        },
-      ),
+              );
+            },
+          ),
+        );
+      },
     );
   }
 
-  // ── Upcoming bookings ──────────────────────────────────────────────────────
+  // ── Upcoming bookings (unchanged) ──────────────────────────────────────────
   Widget _buildUpcoming() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -378,7 +547,8 @@ class _HomePageState extends State<HomePage> {
                     color: AppColors.red.withOpacity(0.12),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Icon(Icons.content_cut, color: AppColors.red, size: 22),
+                  child: const Icon(Icons.content_cut,
+                      color: AppColors.red, size: 22),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -386,16 +556,22 @@ class _HomePageState extends State<HomePage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(b['service']!,
-                          style: const TextStyle(color: AppColors.textPrimary,
-                              fontWeight: FontWeight.w700, fontSize: 14)),
+                          style: const TextStyle(
+                              color: AppColors.textPrimary,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 14)),
                       const SizedBox(height: 3),
-                      Text('${b['barber']} · ${b['date']} · ${b['time']}',
-                          style: const TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+                      Text(
+                          '${b['barber']} · ${b['date']} · ${b['time']}',
+                          style: const TextStyle(
+                              color: AppColors.textSecondary,
+                              fontSize: 12)),
                     ],
                   ),
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 10, vertical: 5),
                   decoration: BoxDecoration(
                     color: isConfirmed
                         ? Colors.green.withOpacity(0.12)
@@ -406,7 +582,8 @@ class _HomePageState extends State<HomePage> {
                     b['status']!,
                     style: TextStyle(
                       color: isConfirmed ? Colors.green : AppColors.gold,
-                      fontSize: 11, fontWeight: FontWeight.w700,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
